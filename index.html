@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>熠熠峡谷·莉莉的冒险</title>
+  <style>
+    /* ===== 像素块配色：亮色治愈系（暖黄/浅绿/淡蓝/米色/浅粉） ===== */
+    :root {
+      --bg: #FBF0D9;        /* 米色底 */
+      --panel: #FFFBEF;     /* 面板底色 */
+      --border: #E3C9A6;
+      --line: #6B4A2E;      /* 像素描边深棕 */
+      --text: #5A3E2B;      /* 深棕文字 */
+      --muted: #8A6D4E;
+      --gold: #FFD966;
+      --gold-hi: #FFF0A8;
+      --green: #A8DE9B;
+      --blue: #A9D6F5;
+      --pink: #F7C1BA;
+      --cream: #F6E3C5;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Courier New", "SFMono-Regular", Menlo, Consolas, "Microsoft YaHei", monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      user-select: none; /* 游戏时禁止选中文字 */
+    }
+
+    .wrap { width: min(100%, 480px); display: flex; flex-direction: column; gap: 12px; }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: 1px; color: #7A5230; }
+
+    .actions { display: flex; gap: 8px; }
+
+    /* 像素按钮：直角 + 3px 描边 + 上亮下暗的硬边立体感（无模糊阴影） */
+    button {
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      color: #3F2C1E;
+      background: var(--cream);
+      border: 3px solid var(--line);
+      border-radius: 0;
+      box-shadow: inset 0 2px 0 #FFF3DA, inset 0 -2px 0 #D9B98C, 3px 3px 0 var(--line);
+      cursor: pointer;
+    }
+    button:hover { background: #FFEFD8; }
+    /* 按下时整体下沉 2px，立体阴影收起，像像素游戏按键 */
+    button:active {
+      transform: translate(2px, 2px);
+      box-shadow: inset 0 2px 0 #E7D3B4, inset 0 -2px 0 #C9A87C;
+    }
+
+    /* 顶部数据条：分数 / 最高分 / 星星 / 钻石 */
+    .stats { display: flex; gap: 8px; }
+    .stat {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 5px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--panel);
+      border: 2px solid var(--line);
+      border-radius: 0;
+      box-shadow: 2px 2px 0 #D9B98C; /* 硬边像素阴影 */
+      white-space: nowrap;
+    }
+    .stat b { font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .stat.star b { color: #D99B1C; }
+    .stat.diamond b { color: #3F8FC4; }
+
+    /* 棋盘容器：用于把菜单 / 规则蒙层和提示盖在画布上方 */
+    .board-area { position: relative; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--panel);
+      border: 3px solid var(--line);
+      border-radius: 0;
+      image-rendering: pixelated; /* 保持像素感 */
+    }
+
+    /* ===== 菜单 / 规则 蒙层 ===== */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 26px 24px;
+      background: rgba(251, 240, 217, 0.94); /* 像素面板底色 */
+      border: 3px solid var(--line);
+      border-radius: 0;
+      text-align: center;
+    }
+    .overlay.hidden { display: none; }
+
+    /* 菜单：半透明像素面板，让峡谷背景透出来，文字仍清楚 */
+    #menu { background: rgba(251, 240, 217, 0.78); }
+    #menu .overlay-title,
+    #menu .menu-sub,
+    #menu .menu-desc,
+    #menu .star-line {
+      text-shadow: 0 2px 0 #FFF6E0; /* 硬边像素阴影，无模糊 */
+    }
+
+    /* 规则弹窗盖在菜单之上 */
+    #rulesModal { z-index: 2; max-height: 100%; overflow-y: auto; }
+    /* 关卡结算盖在目标面板与规则之上 */
+    #levelEndModal { z-index: 2; }
+
+    .overlay-title { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: 1px; color: #7A5230; }
+    .menu-sub { margin: 0; font-size: 14px; font-weight: 700; color: #8B6B4A; }
+    .menu-desc { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); max-width: 300px; }
+
+    .menu-stats { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .menu-stats span {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--panel);
+      border: 2px solid var(--line);
+      border-radius: 0;
+      box-shadow: 2px 2px 0 #D9B98C;
+      padding: 3px 9px;
+    }
+    .menu-stats b { margin-left: 4px; font-size: 14px; color: var(--text); }
+
+    /* 难度三选一 */
+    .difficulty { display: flex; gap: 8px; }
+    .diff-btn {
+      padding: 8px 18px;
+      font-size: 14px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 3px solid var(--line);
+      border-radius: 0;
+      box-shadow: inset 0 2px 0 #FFF3DA, inset 0 -2px 0 #D9B98C, 2px 2px 0 var(--line);
+    }
+    .diff-btn:hover { background: #FFEFD8; }
+    .diff-btn.selected {
+      color: #3F2C1E;
+      background: var(--gold);
+      border-color: #3F2C1E;
+      font-weight: 800;
+      /* 选中：像素高亮内框 + 上亮下暗，清晰无发光 */
+      box-shadow: inset 0 0 0 2px var(--gold-hi), inset 0 -3px 0 #D9A93F, 2px 2px 0 #3F2C1E;
+    }
+    .diff-btn.selected:hover { background: #FFE480; }
+
+    /* 规则列表：像素方块代替圆点 */
+    .rules {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      width: 100%;
+      max-width: 344px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #6E5136;
+      text-align: left;
+    }
+    .rules li { position: relative; padding-left: 14px; }
+    .rules li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 5px;
+      width: 7px;
+      height: 7px;
+      background: var(--gold);
+      border: 2px solid var(--line); /* 方块像素点 */
+    }
+
+    button.primary {
+      margin-top: 2px;
+      padding: 10px 30px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #3F2C1E;
+      background: var(--gold);
+      border: 3px solid var(--line);
+      border-radius: 0;
+      box-shadow: inset 0 3px 0 var(--gold-hi), inset 0 -3px 0 #D9A93F, 3px 3px 0 var(--line);
+    }
+    button.primary:hover { background: #FFE480; }
+
+    /* 提示：像素方块样式 */
+    .toast {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translate(-50%, -6px);
+      z-index: 3;
+      padding: 5px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      color: #3F2C1E;
+      background: #FFE066;
+      border: 3px solid var(--line);
+      border-radius: 0;
+      box-shadow: 3px 3px 0 var(--line);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* 关卡目标面板：像素方框 */
+    .goal-panel {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 4px 9px;
+      font-size: 11px;
+      line-height: 1.4;
+      font-weight: 700;
+      color: var(--muted);
+      background: rgba(255, 251, 239, 0.92);
+      border: 2px solid var(--line);
+      border-radius: 0;
+      box-shadow: 2px 2px 0 var(--line);
+      pointer-events: none;
+    }
+    .goal-panel b { color: #3F2C1E; font-size: 12px; }
+
+    /* 菜单点亮文案 */
+    .star-line {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #8B6B4A;
+    }
+
+    /* 背景音乐控制条 */
+    .audio-bar { display: flex; align-items: center; gap: 10px; }
+    .audio-bar button { flex: none; padding: 5px 10px; font-size: 12px; }
+    /* 音量滑块：方形滑块 + 像素轨道，无圆角 */
+    .volume {
+      flex: 1;
+      height: 18px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .volume::-webkit-slider-runnable-track {
+      height: 10px;
+      background: var(--cream);
+      border: 2px solid var(--line);
+      border-radius: 0;
+    }
+    .volume::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 18px;
+      margin-top: -6px;
+      background: var(--gold);
+      border: 2px solid var(--line);
+      border-radius: 0;
+    }
+    .volume::-moz-range-track {
+      height: 10px;
+      background: var(--cream);
+      border: 2px solid var(--line);
+      border-radius: 0;
+    }
+    .volume::-moz-range-thumb {
+      width: 14px;
+      height: 18px;
+      background: var(--gold);
+      border: 2px solid var(--line);
+      border-radius: 0;
+    }
+    .volume-label {
+      width: 40px;
+      text-align: right;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hint { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+  </style>
+
+  <style>
+    /* ================================================================
+       梦幻像素 RPG 主题：星夜紫 + 樱花粉 + 香槟金
+       只覆盖视觉样式，不涉及任何游戏逻辑
+       ================================================================ */
+    :root {
+      --night: #241E45;      /* 星夜紫 */
+      --night2: #332A5C;     /* 面板紫 */
+      --frame: #191333;      /* 外框深色 */
+      --ink: #2E2450;        /* 主文字 */
+      --muted: #7E6FA8;      /* 次级文字 */
+      --panel: #FFF9EE;      /* 米白面板 */
+      --panel2: #FCEDF3;     /* 樱花粉面板 */
+      --cream: #FFF4E0;      /* 按钮奶油底 */
+      --gold: #FFE3A3;       /* 香槟金 */
+      --gold-hi: #FFF2C9;
+      --blue: #9AD7FF;       /* 宝石蓝 */
+      --pink: #F8C8DC;       /* 樱花粉 */
+      --lav: #C9B8F2;        /* 薰衣草 */
+    }
+
+    /* 星夜背景 + 硬边像素网格纹理（无模糊） */
+    body {
+      background-color: var(--night);
+      background-image:
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 40px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 40px);
+      color: var(--ink);
+    }
+
+    /* 游戏机画框：外圈深色描边 + 内圈香槟金点缀 + 樱花粉外沿 */
+    .frame {
+      width: min(100%, 520px);
+      padding: 10px;
+      background: #3A2E5C;
+      border: 4px solid var(--frame);
+      box-shadow: inset 0 0 0 3px var(--gold), 0 0 0 4px var(--pink);
+    }
+    .frame .wrap { width: 100%; gap: 10px; }
+
+    /* ===== 顶部三面板：SCORE / 标题 / BEST ===== */
+    .hud {
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr) 96px;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .hud-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      min-height: 54px;
+      padding: 4px 2px;
+      background: var(--cream);
+      border: 3px solid var(--frame);
+      border-radius: 0;
+      box-shadow: inset 0 0 0 2px #FFFDF4, 3px 3px 0 var(--frame);
+    }
+    .hud-label {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #7A6AA8;
+    }
+    .hud-panel b {
+      font-size: 18px;
+      line-height: 1.05;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-sub { font-size: 10px; font-weight: 700; color: #7A6AA8; }
+    .hud-sub b { font-size: 10px; color: #5B4A86; }
+    .game-title {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px 6px;
+      font-size: 13px;
+      line-height: 1.35;
+      letter-spacing: 1px;
+      color: #FFF3D0;
+      background: var(--night2);
+      border: 3px solid var(--frame);
+      border-radius: 0;
+      box-shadow: inset 0 0 0 2px #4F4180, 3px 3px 0 var(--frame);
+      text-shadow: 2px 2px 0 #120E28; /* 硬边像素阴影 */
+    }
+
+    /* ===== 按钮：统一硬朗像素块 ===== */
+    button {
+      font-family: inherit;
+      color: var(--ink);
+      background: var(--cream);
+      border: 3px solid var(--frame);
+      border-radius: 0;
+      box-shadow: inset 0 2px 0 #FFFDF4, inset 0 -2px 0 #DCC9A8, 3px 3px 0 var(--frame);
+      cursor: pointer;
+    }
+    button:hover { background: #FFF9EC; }
+    button:active {
+      transform: translate(2px, 2px);
+      box-shadow: inset 0 2px 0 #E7D6B8, inset 0 -2px 0 #CDB894;
+    }
+    button.primary {
+      padding: 9px 34px;
+      font-size: 15px;
+      font-weight: 800;
+      background: var(--gold);
+      border: 3px solid var(--frame);
+      box-shadow: inset 0 3px 0 var(--gold-hi), inset 0 -3px 0 #E3BE72, 3px 3px 0 var(--frame);
+    }
+    button.primary:hover { background: #FFEBB7; }
+    .mini-btn {
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #4A3A78;
+      background: #F1E7FA;
+      border: 2px solid var(--frame);
+      box-shadow: inset 0 2px 0 #FFFFFF, inset 0 -2px 0 #CDBEE4, 2px 2px 0 var(--frame);
+    }
+
+    /* ===== 棋盘画框 ===== */
+    .board-area {
+      position: relative;
+      background: var(--panel);
+      border: 3px solid var(--frame);
+      box-shadow: 3px 3px 0 var(--frame);
+    }
+    canvas {
+      border: 0;
+      border-radius: 0;
+      background: var(--panel);
+      image-rendering: pixelated;
+    }
+
+    /* ===== 覆盖层：深色遮罩 + 居中像素对话框 ===== */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(16, 12, 34, 0.72); /* 深色半透明遮罩 */
+      border: 0;
+      border-radius: 0;
+      text-align: center;
+    }
+    .overlay.hidden { display: none; }
+    #menu { background: rgba(16, 12, 34, 0.72); } /* 覆盖旧菜单底色 */
+    #menu .overlay-title,
+    #menu .menu-sub,
+    #menu .menu-desc,
+    #menu .star-line { text-shadow: none; }
+
+    #rulesModal { z-index: 3; max-height: 100%; overflow: visible; }
+    #pauseModal { z-index: 3; }
+    #levelEndModal { z-index: 2; }
+
+    /* 像素画框对话框 */
+    .dialog {
+      width: 100%;
+      max-width: 410px;
+      max-height: 100%;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      padding: 16px 18px;
+      background: var(--panel);
+      border: 3px solid var(--frame);
+      border-radius: 0;
+      box-shadow: inset 0 0 0 3px var(--gold), 4px 4px 0 #120E28;
+    }
+
+    .sparkles {
+      display: flex;
+      gap: 16px;
+      font-size: 14px;
+      line-height: 1;
+      color: var(--blue);
+      text-shadow: 1px 1px 0 var(--frame);
+    }
+    .sparkles span:nth-child(2) { color: var(--gold); }
+
+    .overlay-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--ink);
+    }
+    .menu-sub { margin: 0; font-size: 12px; font-weight: 800; color: var(--muted); }
+    .menu-desc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.7;
+      color: #5B4A86;
+      max-width: 340px;
+    }
+
+    .menu-stats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .menu-stats span {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      background: var(--panel2);
+      border: 2px solid var(--frame);
+      border-radius: 0;
+      box-shadow: 2px 2px 0 #D8C6E8;
+      padding: 2px 7px;
+    }
+    .menu-stats b { margin-left: 3px; font-size: 12px; color: var(--ink); }
+
+    .foot-hint { margin: 2px 0 0; font-size: 10px; color: #8A78B4; letter-spacing: 0; }
+
+    /* ===== 难度按钮 ===== */
+    .difficulty { display: flex; gap: 8px; }
+    .diff-btn {
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+      background: var(--panel);
+      border: 3px solid var(--frame);
+      border-radius: 0;
+      box-shadow: inset 0 2px 0 #FFFDF4, inset 0 -2px 0 #DCC9A8, 2px 2px 0 var(--frame);
+    }
+    .diff-btn:hover { background: #FFF9EC; }
+    .diff-btn.selected {
+      color: var(--ink);
+      background: var(--gold);
+      border-color: var(--frame);
+      box-shadow: inset 0 0 0 2px var(--gold-hi), inset 0 -3px 0 #E3BE72, 2px 2px 0 var(--frame);
+    }
+    .diff-btn.selected:hover { background: #FFEBB7; }
+
+    /* ===== 规则列表 ===== */
+    .rules {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #4A3A78;
+      text-align: left;
+    }
+    .rules li { position: relative; padding-left: 13px; }
+    .rules li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 5px;
+      width: 6px;
+      height: 6px;
+      background: var(--blue);
+      border: 2px solid var(--frame);
+    }
+
+    /* ===== 目标面板 / 提示条 ===== */
+    .goal-panel {
+      background: rgba(255, 249, 238, 0.94);
+      color: var(--muted);
+      border: 2px solid var(--frame);
+      border-radius: 0;
+      box-shadow: 2px 2px 0 var(--frame);
+    }
+    .goal-panel b { color: var(--ink); }
+
+    .toast {
+      color: var(--ink);
+      background: var(--gold);
+      border: 3px solid var(--frame);
+      border-radius: 0;
+      box-shadow: 3px 3px 0 var(--frame);
+    }
+
+    .star-line { margin: 0; font-size: 12px; font-weight: 700; color: #5B4A86; line-height: 1.5; }
+
+    /* ===== 底部四个方块按钮 ===== */
+    .control-area { position: relative; }
+    .pad-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .pad-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 6px 4px;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .pad-btn span { font-size: 10px; font-weight: 700; color: #4A3A78; }
+
+    /* 音量弹层：像素小面板 */
+    .volume-pop {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      z-index: 6;
+      width: 232px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      background: var(--panel);
+      border: 3px solid var(--frame);
+      box-shadow: inset 0 0 0 2px var(--gold), 4px 4px 0 #120E28;
+    }
+    .volume-pop.hidden { display: none; }
+    .volume {
+      flex: 1;
+      height: 18px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .volume::-webkit-slider-runnable-track {
+      height: 10px;
+      background: #F1E7FA;
+      border: 2px solid var(--frame);
+      border-radius: 0;
+    }
+    .volume::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 18px;
+      margin-top: -2px;
+      background: var(--blue);
+      border: 2px solid var(--frame);
+      border-radius: 0;
+    }
+    .volume::-moz-range-track {
+      height: 10px;
+      background: #F1E7FA;
+      border: 2px solid var(--frame);
+      border-radius: 0;
+    }
+    .volume::-moz-range-thumb {
+      width: 14px;
+      height: 18px;
+      background: var(--blue);
+      border: 2px solid var(--frame);
+      border-radius: 0;
+    }
+    .volume-label {
+      width: 38px;
+      text-align: right;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hint { color: var(--lav); font-size: 11px; letter-spacing: 1px; }
+
+    /* 窄屏时压缩两侧面板，避免标题挤压 */
+    @media (max-width: 430px) {
+      .hud { grid-template-columns: 80px minmax(0, 1fr) 80px; }
+      .game-title { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="wrap">
+
+      <!-- 顶部三面板：SCORE / 游戏标题 / BEST -->
+      <header class="hud">
+        <div class="hud-panel">
+          <span class="hud-label">SCORE</span>
+          <b id="score">0</b>
+          <span class="hud-sub">★<b id="stars">0</b> ◆<b id="diamonds">0</b></span>
+        </div>
+        <h1 class="game-title">🌟 熠熠峡谷·莉莉的冒险 🌟</h1>
+        <div class="hud-panel">
+          <span class="hud-label">BEST</span>
+          <b id="best">0</b>
+        </div>
+      </header>
+
+      <div class="board-area">
+        <canvas id="board"></canvas>
+
+        <!-- 当前关卡目标 -->
+        <div class="goal-panel" id="goalPanel">
+          <b id="goalLevel">第 1 关</b>
+          <span id="goalText">目标：水果 0/5</span>
+        </div>
+
+        <!-- 星星提示：短暂闪现 -->
+        <div class="toast" id="toast">★ 获得一颗星！</div>
+
+        <!-- 菜单：深色遮罩 + 居中像素面板 -->
+        <div class="overlay" id="menu">
+          <div class="dialog">
+            <div class="sparkles"><span>✦</span><span>✧</span><span>✦</span></div>
+            <h2 class="overlay-title">莉莉公主，出发吧！</h2>
+            <p class="menu-desc">收集水果和钻石，让莉莉公主慢慢长大。小心熠熠峡谷的边界和自己的身体哦！</p>
+
+            <div class="menu-stats">
+              <span>进度<b id="menuProgress">1/3</b></span>
+              <span>★<b id="menuStars">0</b></span>
+              <span>◆<b id="menuDiamonds">0</b></span>
+              <span>BEST<b id="menuBest">0</b></span>
+            </div>
+
+            <p class="menu-sub">选择难度</p>
+            <div class="difficulty">
+              <button class="diff-btn" data-level="easy">简单</button>
+              <button class="diff-btn selected" data-level="normal">普通</button>
+              <button class="diff-btn" data-level="hard">困难</button>
+            </div>
+
+            <button class="primary" id="startBtn">开始冒险</button>
+            <button class="mini-btn" id="menuRulesBtn">游戏规则</button>
+            <p class="foot-hint">方向键移动 · Space / Esc 暂停 · Enter 开始</p>
+          </div>
+        </div>
+
+        <!-- 规则弹窗 -->
+        <div class="overlay hidden" id="rulesModal">
+          <div class="dialog">
+            <h2 class="overlay-title">游戏规则</h2>
+            <ul class="rules">
+              <li>熠熠峡谷三关冒险：莉莉收集水果与钻石，点亮整座峡谷。</li>
+              <li>方向键控制，不能直接掉头；撞墙或撞自己本关失败。</li>
+              <li>第 1 关：吃 5 个水果；第 2 关：3 个水果 + 1 颗钻石；第 3 关：单关达到 15 分。</li>
+              <li>水果加分：苹果 +2 / 香蕉 +3 / 葡萄 +4；钻石 +10 分并累计收集数。</li>
+              <li>每关分数独立计算，进入下一关归零；最高分按单关成绩记录。</li>
+              <li>每通关一关获得 1 颗星，星星数 = 已通关的关卡数。</li>
+              <li>失败可点「再试一次」重玩当前关，不必从第 1 关开始。</li>
+              <li>关卡进度、星星、钻石自动存档；难度影响基础速度。</li>
+            </ul>
+            <button class="primary" id="rulesCloseBtn">知道了</button>
+          </div>
+        </div>
+
+        <!-- 暂停弹窗：Space / Esc 或底部暂停键打开 -->
+        <div class="overlay hidden" id="pauseModal">
+          <div class="dialog">
+            <h2 class="overlay-title">游戏暂停</h2>
+            <p class="star-line">休息一下，莉莉公主。</p>
+            <button class="primary" id="resumeBtn">继续游戏</button>
+            <button class="mini-btn" id="pauseRulesBtn">查看规则</button>
+          </div>
+        </div>
+
+        <!-- 关卡结算：通关或失败时显示 -->
+        <div class="overlay hidden" id="levelEndModal">
+          <div class="dialog">
+            <h2 class="overlay-title" id="levelEndTitle">第 1 关完成！</h2>
+            <p class="star-line" id="levelEndText"></p>
+            <p class="star-line" id="levelEndStats"></p>
+            <button class="primary" id="levelEndBtn">下一关</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部控制栏：四个像素方块按钮 -->
+      <div class="control-area">
+        <div class="pad-bar">
+          <button class="pad-btn" id="pauseBtn">⏸<span>暂停</span></button>
+          <button class="pad-btn" id="restart">↻<span>重开</span></button>
+          <button class="pad-btn" id="musicBtn">♪<span>音乐</span></button>
+          <button class="pad-btn" id="volumeBtn">🔊<span>音量</span></button>
+        </div>
+
+        <!-- 音量弹层：点击音量按钮弹出 -->
+        <div class="volume-pop hidden" id="volumePop">
+          <button class="mini-btn" id="muteBtn">静音</button>
+          <input class="volume" id="volume" type="range" min="0" max="100" step="1" value="30" aria-label="背景音乐音量" />
+          <span class="volume-label" id="volumeLabel">30%</span>
+        </div>
+      </div>
+
+      <p class="hint">收集水果与钻石 · 点亮熠熠峡谷</p>
+    </div>
+  </div>
+
+  <script>
+    /* ================= 基础配置 ================= */
+    const COLS = 20;          // 横向格数
+    const ROWS = 20;          // 纵向格数
+    const CELL = 24;          // 每格边长（逻辑像素）
+    const SIZE = COLS * CELL; // 棋盘总边长
+
+    // 难度配置：baseSpeed 是初始每步间隔（毫秒），数值越小蛇越快
+    const DIFFICULTIES = {
+      easy:   { baseSpeed: 240 }, // 简单：最慢
+      normal: { baseSpeed: 200 }, // 普通：中等
+      hard:   { baseSpeed: 160 }  // 困难：最快
+    };
+    const SPEED_STEP = 3;     // 每吃一个食物，间隔缩短的毫秒数（加速很轻微）
+    const MIN_SPEED = 140;    // 最快间隔（毫秒），防止后期过快
+
+    /* 水果类型：kind 决定像素画法，score 是吃到后的加分 */
+    const FOOD_TYPES = [
+      { kind: 'apple',  name: '苹果', score: 2 },
+      { kind: 'banana', name: '香蕉', score: 3 },
+      { kind: 'grapes', name: '葡萄', score: 4 }
+    ];
+    const DIAMOND_SCORE = 10;      // 钻石额外加分
+    const DIAMOND_CHANCE = 0.35;   // 每次刷新食物时刷出钻石的概率
+    const DIAMOND_MILESTONE = 5;   // 每收集 5 颗钻石给一次额外提示
+    const SAVE_KEY = 'lily-snake-save-v1'; // localStorage 存档键名
+    const SAVE_VERSION = 2;                // 存档结构版本（旧版缓存会被自动重置）
+    const AUDIO_KEY = 'lily-snake-audio-v1'; // 音量设置的 localStorage 键名
+    const DEFAULT_VOLUME = 0.3;              // 默认音量（适中，不刺耳）
+
+    /* 关卡配置：目标是本关需要达成的条件，speedUp 让后一关略微加速 */
+    const LEVELS = [
+      {
+        fruitGoal: 5, diamondGoal: 0, scoreGoal: 0,
+        speedUp: 0, foodCount: 3,
+        completeText: '莉莉公主，熠熠峡谷的第一颗星为你亮起啦！'
+      },
+      {
+        fruitGoal: 3, diamondGoal: 1, scoreGoal: 0,
+        speedUp: 15, foodCount: 3,
+        completeText: '钻石的光芒指引着你，莉莉，继续前进吧！'
+      },
+      {
+        fruitGoal: 0, diamondGoal: 0, scoreGoal: 15,
+        speedUp: 30, foodCount: 4,
+        completeText: '熠熠峡谷因你而闪耀，公主殿下！'
+      }
+    ];
+
+    // 蛇身四段循环渐变：浅粉 → 浅紫 → 淡蓝 → 浅绿
+    const BODY_COLORS = ['#FFB6C1', '#DDA0DD', '#B0E0E6', '#B8E0A0'];
+
+    // 游戏结束时的随机告别文案（每次结束随机选一句）
+    const GAME_OVER_LINES = [
+      '莉莉公主，下次冒险见～',
+      '你已经很棒啦，莉莉！',
+      '别灰心，熠熠峡谷等着你再来！',
+      '这次收集了不少，下次会更好！',
+      '公主殿下，休息一下再出发吧！'
+    ];
+
+    /* ================= 获取画布与页面元素 ================= */
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const starsEl = document.getElementById('stars');
+    const diamondsEl = document.getElementById('diamonds');
+    const menuProgressEl = document.getElementById('menuProgress');
+    const menuBestEl = document.getElementById('menuBest');
+    const menuStarsEl = document.getElementById('menuStars');
+    const menuDiamondsEl = document.getElementById('menuDiamonds');
+    const restartBtn = document.getElementById('restart');
+    // 顶部 / 底部控制栏的新按钮
+    const menuRulesBtn = document.getElementById('menuRulesBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const pauseModal = document.getElementById('pauseModal');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const pauseRulesBtn = document.getElementById('pauseRulesBtn');
+    const musicBtn = document.getElementById('musicBtn');
+    const volumeBtn = document.getElementById('volumeBtn');
+    const volumePop = document.getElementById('volumePop');
+    const menu = document.getElementById('menu');
+    const startBtn = document.getElementById('startBtn');
+    const rulesModal = document.getElementById('rulesModal');
+    const rulesCloseBtn = document.getElementById('rulesCloseBtn');
+    const levelEndModal = document.getElementById('levelEndModal');
+    const levelEndTitle = document.getElementById('levelEndTitle');
+    const levelEndText = document.getElementById('levelEndText');
+    const levelEndStats = document.getElementById('levelEndStats');
+    const levelEndBtn = document.getElementById('levelEndBtn');
+    const goalLevelEl = document.getElementById('goalLevel');
+    const goalTextEl = document.getElementById('goalText');
+    const toastEl = document.getElementById('toast');
+    const muteBtn = document.getElementById('muteBtn');
+    const volumeSlider = document.getElementById('volume');
+    const volumeLabel = document.getElementById('volumeLabel');
+    const diffButtons = document.querySelectorAll('.diff-btn');
+
+    // 按屏幕像素比放大画布，保证在高分屏上不模糊
+    const DPR = window.devicePixelRatio || 1;
+    canvas.width = SIZE * DPR;
+    canvas.height = SIZE * DPR;
+    ctx.scale(DPR, DPR);
+
+    /* ================= 游戏状态变量 ================= */
+    let snake;            // 蛇身数组，索引 0 是蛇头，元素形如 {x, y}（棋盘格坐标）
+    let direction;        // 当前移动方向（用于绘制眼睛朝向）
+    let nextDirection;    // 下一次移动方向（按键只改这个，避免一帧内连续转向）
+    let foods;            // 水果数组，元素形如 {x, y, type}
+    let diamond;          // 当前场上的钻石（没有则为 null）
+    let score;            // 当前分数
+    let timer;            // 游戏循环定时器
+    let difficulty = 'normal'; // 当前难度，默认「普通」
+    // 游戏状态：'menu' 菜单 / 'playing' 进行中 / 'paused' 暂停（查看规则）/ 'levelClear' 通关 / 'failed' 失败
+    let state = 'menu';
+    let rulesReturnState = null; // 打开规则弹窗前的状态，关闭后据此恢复
+    let currentLevel = 1;        // 当前关卡（1~3）
+    let levelFruits = 0;         // 本关吃到的水果数
+    let levelDiamonds = 0;       // 本关收集的钻石数
+
+    // 存档数据：版本号、已通关关卡数、星星（=已通关关卡数）、钻石、按难度分别记录的最高分
+    let saveData = { version: SAVE_VERSION, level: 0, stars: 0, diamonds: 0, bests: { easy: 0, normal: 0, hard: 0 } };
+    let newRecord = false;       // 本局结束时是否刷新了当前难度的最高分
+    let gameOverMessage = '';    // 本局结束时随机挑选的告别文案
+    let toastTimer;              // 小提示的定时器
+
+    /* 背景音乐状态 */
+    let audioCtx = null;         // Web Audio 上下文
+    let masterGain = null;       // 总音量节点
+    let musicTimer = null;       // 音符调度定时器
+    let nextNoteTime = 0;        // 下一个音符的播放时间
+    let noteStep = 0;            // 当前音符序号
+    let volume = DEFAULT_VOLUME; // 当前音量 0~1
+    let isMuted = false;         // 是否静音
+    let musicOn = true;          // 背景音乐开关（与静音相互独立）
+
+    /* ================= 存档读写 ================= */
+    // 从 localStorage 读取存档；无存档 / 损坏 / 旧版缓存时回到「未通关」初始状态
+    function loadSave() {
+      // 默认值：从未通关任何关卡，菜单显示第 1 关
+      saveData = {
+        version: SAVE_VERSION,
+        level: 0,
+        stars: 0,
+        diamonds: 0,
+        bests: { easy: 0, normal: 0, hard: 0 }
+      };
+
+      let raw = null;
+      try {
+        raw = localStorage.getItem(SAVE_KEY);
+      } catch (e) {
+        return; // 存储不可用：保持未通关状态
+      }
+      if (!raw) return; // 没有存档：从 0 开始
+
+      let data = null;
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        data = null; // 解析失败按损坏存档处理
+      }
+
+      const isObject = data && typeof data === 'object' && !Array.isArray(data);
+      const level = isObject ? data.level : undefined;
+      const stars = isObject ? data.stars : undefined;
+      const diamonds = isObject ? data.diamonds : undefined;
+      const bests = isObject ? data.bests : undefined;
+
+      // 严格校验：关卡 / 星星必须是 0~3 的整数，且星星数必须等于已通关关卡数
+      const validLevel = Number.isInteger(level) && level >= 0 && level <= LEVELS.length;
+      const validStars = Number.isInteger(stars) && stars >= 0 && stars <= LEVELS.length;
+      const validDiamonds = Number.isInteger(diamonds) && diamonds >= 0;
+      const validBests = bests && typeof bests === 'object' && !Array.isArray(bests) &&
+        ['easy', 'normal', 'hard'].every(key => Number.isFinite(bests[key]) && bests[key] >= 0);
+
+      // 旧版存档可能把「按分数累计的星星」当成进度，导致菜单误显示已通关，这里一律重置
+      const validVersion = isObject && data.version === SAVE_VERSION;
+      const consistent = validStars && stars === level;
+
+      if (!validVersion || !validLevel || !validDiamonds || !validBests || !consistent) {
+        try {
+          localStorage.removeItem(SAVE_KEY); // 清理旧版 / 格式不对的缓存
+        } catch (e) { /* 清理失败也不影响本次以初始状态进入 */ }
+        return;
+      }
+
+      saveData = {
+        version: SAVE_VERSION,
+        level,      // 已通关的关卡数（0 表示一关都没通过）
+        stars,      // 星星 = 已通关关卡数
+        diamonds,
+        bests: { easy: bests.easy, normal: bests.normal, hard: bests.hard }
+      };
+    }
+
+    // 写入 localStorage（带版本号，方便下次校验）
+    function persist() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          version: SAVE_VERSION,
+          level: saveData.level,
+          stars: saveData.stars,
+          diamonds: saveData.diamonds,
+          bests: saveData.bests
+        }));
+      } catch (e) { /* 隐私模式下写入失败也不影响游戏 */ }
+    }
+
+    /* ================= 背景音乐（Web Audio API 合成，无外部音频文件） ================= */
+    // 轻快的五声音阶旋律（C5 E5 G5 E5 D5 F5 A5 F5），循环播放
+    const MELODY = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 698.46];
+    const NOTE_INTERVAL = 0.32; // 每个音的时间间隔（秒）
+
+    // 读取音量设置
+    function loadAudioSettings() {
+      try {
+        const raw = localStorage.getItem(AUDIO_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        const v = Number(data.volume);
+        if (!Number.isNaN(v)) volume = Math.min(1, Math.max(0, v));
+      } catch (e) { /* 读取失败时使用默认音量 */ }
+    }
+
+    // 保存音量设置
+    function persistAudio() {
+      try {
+        localStorage.setItem(AUDIO_KEY, JSON.stringify({ volume: volume }));
+      } catch (e) { /* 隐私模式下写入失败也不影响游戏 */ }
+    }
+
+    // 创建 / 恢复音频上下文（浏览器要求用户交互后才能出声）
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return false; // 浏览器不支持时静默跳过
+
+        audioCtx = new AudioCtor();
+        masterGain = audioCtx.createGain();
+        masterGain.connect(audioCtx.destination);
+        applyVolume();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return true;
+    }
+
+    // 把当前音量 / 静音状态应用到总音量节点
+    function applyVolume() {
+      if (!masterGain || !audioCtx) return;
+      const target = isMuted ? 0 : volume;
+      if (masterGain.gain.setTargetAtTime) {
+        // 平滑过渡，避免音量突变
+        masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.02);
+      } else {
+        masterGain.gain.value = target;
+      }
+    }
+
+    // 播放一个柔和音符：三角波旋律 + 低八度正弦垫底
+    function scheduleNote(freq, time, duration, type, peak) {
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.value = freq;
+
+      // 简单淡入淡出包络，听起来更治愈
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.exponentialRampToValueAtTime(peak, time + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+      osc.connect(env).connect(masterGain);
+      osc.start(time);
+      osc.stop(time + duration + 0.02);
+    }
+
+    // 提前排好接下来的音符，避免定时器抖动导致卡顿
+    function schedulerTick() {
+      if (!audioCtx) return;
+      while (nextNoteTime < audioCtx.currentTime + 0.5) {
+        const freq = MELODY[noteStep % MELODY.length];
+
+        // 主旋律
+        scheduleNote(freq, nextNoteTime, NOTE_INTERVAL * 1.5, 'triangle', 0.16);
+
+        // 每 4 个音加一个低音垫底，让循环更完整
+        if (noteStep % 4 === 0) {
+          scheduleNote(freq / 4, nextNoteTime, NOTE_INTERVAL * 3, 'sine', 0.10);
+        }
+
+        nextNoteTime += NOTE_INTERVAL;
+        noteStep += 1;
+      }
+    }
+
+    // 开始循环播放背景音乐
+    function startMusic() {
+      if (!ensureAudio()) return;
+      if (isMuted) return;
+      if (musicTimer) return;
+
+      audioCtx.resume();
+      nextNoteTime = audioCtx.currentTime + 0.05;
+      schedulerTick();
+      musicTimer = setInterval(schedulerTick, 120);
+    }
+
+    // 停止继续排音符（静音时调用）
+    function stopMusic() {
+      if (musicTimer) clearInterval(musicTimer);
+      musicTimer = null;
+    }
+
+    // 静音 / 恢复
+    function toggleMute() {
+      isMuted = !isMuted;
+      applyVolume();       // 立即改变总音量（静音为 0）
+      if (isMuted) {
+        stopMusic();
+      } else if (musicOn) {
+        ensureAudio();
+        startMusic();
+      }
+      updateAudioUI();
+    }
+
+    // 背景音乐开 / 关（只影响音乐，不影响音效）
+    function toggleMusic() {
+      musicOn = !musicOn;
+      if (musicOn) {
+        ensureAudio();
+        startMusic();
+      } else {
+        stopMusic();
+      }
+      updateAudioUI();
+    }
+
+    // 音量滑块变化
+    function onVolumeChange() {
+      volume = Number(volumeSlider.value) / 100;
+
+      // 拖动音量时自动解除静音，避免“调了没声音”的困惑
+      if (isMuted && volume > 0) isMuted = false;
+
+      applyVolume();
+      ensureAudio();
+      if (musicOn && !isMuted) startMusic();
+      updateAudioUI();
+      persistAudio();
+    }
+
+    // 刷新音量相关界面
+    function updateAudioUI() {
+      muteBtn.textContent = isMuted ? '开启声音' : '静音';
+      // 音乐按钮文字随开关变化
+      musicBtn.innerHTML = musicOn ? '♪<span>音乐</span>' : '♪<span>音乐关</span>';
+      const percent = Math.round(volume * 100);
+      volumeSlider.value = percent;
+      volumeLabel.textContent = percent + '%';
+    }
+
+    /* ================= 游戏音效（与背景音乐共用总音量，静音时自动无声） ================= */
+    // 播放一个短音效：可选频率滑动，音量刻意压得比音乐低，避免盖住背景音乐
+    function playTone({ freq, endFreq, type = 'sine', duration = 0.08, peak = 0.05, delay = 0 }) {
+      if (isMuted) return;                 // 静音状态下完全不发声
+      if (!ensureAudio()) return;          // 浏览器不支持则静默跳过
+
+      const t0 = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (endFreq) {
+        // 平滑滑音，用于结束音
+        osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + duration);
+      }
+
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+      osc.connect(gain).connect(masterGain); // 经过总音量节点，跟随音量滑块与静音
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.02);
+    }
+
+    // 方向键：很轻的“嗒”声
+    function playMoveSound() {
+      playTone({ freq: 640, endFreq: 600, type: 'triangle', duration: 0.045, peak: 0.03 });
+    }
+
+    // 吃到水果：两个上行短音，轻快
+    function playFruitSound() {
+      playTone({ freq: 880, type: 'triangle', duration: 0.07, peak: 0.05 });
+      playTone({ freq: 1174.66, type: 'triangle', duration: 0.09, peak: 0.045, delay: 0.06 });
+    }
+
+    // 吃到钻石：更清脆的“叮”
+    function playDiamondSound() {
+      playTone({ freq: 1318.51, type: 'sine', duration: 0.10, peak: 0.06 });
+      playTone({ freq: 1760, type: 'sine', duration: 0.16, peak: 0.05, delay: 0.05 });
+    }
+
+    // 游戏结束：柔和的下滑音
+    function playGameOverSound() {
+      playTone({ freq: 440, endFreq: 220, type: 'sine', duration: 0.45, peak: 0.06 });
+    }
+
+    /* ================= 初始化棋盘（只摆好画面，不开始移动） ================= */
+    function initBoard() {
+      // 蛇初始长度 3，位于棋盘中央偏左，蛇头朝右
+      snake = [
+        { x: 6, y: 10 },  // 蛇头
+        { x: 5, y: 10 },
+        { x: 4, y: 10 }   // 蛇尾
+      ];
+      direction = { x: 1, y: 0 };      // 初始向右移动
+      nextDirection = { x: 1, y: 0 };
+      score = 0;
+      levelFruits = 0;                 // 本关水果计数归零
+      levelDiamonds = 0;               // 本关钻石计数归零
+      newRecord = false;               // 新一关清除新纪录标记
+      diamond = null;
+      foods = [];                      // 清空旧食物
+      const conf = LEVELS[currentLevel - 1];
+      for (let i = 0; i < conf.foodCount; i++) spawnFood();
+      // 本关需要钻石时，保证开局就刷出一颗，避免目标难以达成
+      spawnDiamond(conf.diamondGoal > 0);
+      updateGoalUI();
+      updateUI();
+      draw();                          // 先画一帧静态画面
+    }
+
+    /* ================= 速度与循环调度 ================= */
+    // 根据当前难度、关卡和分数计算每步间隔：关卡越靠后略微加速，但有下限
+    function getDelay() {
+      const base = DIFFICULTIES[difficulty].baseSpeed;
+      const levelSpeedUp = LEVELS[currentLevel - 1].speedUp;
+      return Math.max(MIN_SPEED, base - levelSpeedUp - score * SPEED_STEP);
+    }
+
+    // 用 setTimeout 递归调度，这样吃完食物后能立刻用上新的速度
+    function scheduleNext() {
+      stopTimer();
+      timer = setTimeout(() => {
+        step();
+        if (state === 'playing') scheduleNext();
+      }, getDelay());
+    }
+
+    // 停止游戏循环（暂停、结束、重开时都要调用）
+    function stopTimer() {
+      clearTimeout(timer);
+    }
+
+    /* ================= 随机刷新水果与钻石 ================= */
+    // 收集所有空格子：避开蛇身、水果和钻石
+    function getEmptyCells() {
+      const occupied = new Set(snake.map(seg => seg.x + ',' + seg.y));
+      foods.forEach(f => occupied.add(f.x + ',' + f.y));
+      if (diamond) occupied.add(diamond.x + ',' + diamond.y);
+
+      const emptyCells = [];
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          if (!occupied.has(x + ',' + y)) emptyCells.push({ x, y });
+        }
+      }
+      return emptyCells;
+    }
+
+    // 在空格子中随机刷出一个水果，水果种类随机
+    function spawnFood() {
+      const emptyCells = getEmptyCells();
+      if (emptyCells.length === 0) return; // 没有空位就不刷（几乎不会发生）
+
+      const cell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+      const type = FOOD_TYPES[Math.floor(Math.random() * FOOD_TYPES.length)];
+      foods.push({ x: cell.x, y: cell.y, type });
+    }
+
+    // 按概率刷出一颗钻石，同一时间场上最多一颗；force=true 时忽略概率
+    function spawnDiamond(force = false) {
+      if (diamond) return;
+      if (!force && Math.random() > DIAMOND_CHANCE) return;
+
+      const emptyCells = getEmptyCells();
+      if (emptyCells.length === 0) return;
+
+      const cell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+      diamond = { x: cell.x, y: cell.y };
+    }
+
+    /* ================= 加分 / 关卡目标 ================= */
+    // 加分只统计本关分数，是否通关由 checkLevelGoal 判断
+    function addScore(points) {
+      score += points;
+      updateUI();
+      updateGoalUI();
+    }
+
+    // 检查本关目标是否全部达成
+    function checkLevelGoal() {
+      const conf = LEVELS[currentLevel - 1];
+      const fruitDone = levelFruits >= conf.fruitGoal;
+      const diamondDone = levelDiamonds >= conf.diamondGoal;
+      const scoreDone = score >= conf.scoreGoal;
+      if (fruitDone && diamondDone && scoreDone) {
+        levelClear();
+        return true;
+      }
+      return false;
+    }
+
+    // 更新左上角关卡目标文案
+    function updateGoalUI() {
+      const conf = LEVELS[currentLevel - 1];
+      const parts = [];
+      if (conf.fruitGoal > 0) {
+        parts.push('水果 ' + Math.min(levelFruits, conf.fruitGoal) + '/' + conf.fruitGoal);
+      }
+      if (conf.diamondGoal > 0) {
+        parts.push('钻石 ' + Math.min(levelDiamonds, conf.diamondGoal) + '/' + conf.diamondGoal);
+      }
+      if (conf.scoreGoal > 0) {
+        parts.push('分数 ' + Math.min(score, conf.scoreGoal) + '/' + conf.scoreGoal);
+      }
+      goalLevelEl.textContent = '第 ' + currentLevel + ' 关';
+      goalTextEl.textContent = '目标：' + parts.join('，');
+    }
+
+    // 闪现提示：短暂显示后自动隐藏（可指定显示时长）
+    function showToast(text, duration = 1200) {
+      toastEl.textContent = text;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
+    }
+
+    /* ================= 蛇的一步移动 ================= */
+    function step() {
+      if (state !== 'playing') return;
+
+      // 每步开始时才真正应用按键方向，保证一次移动只转向一次
+      direction = nextDirection;
+
+      // 计算新蛇头的位置
+      const head = {
+        x: snake[0].x + direction.x,
+        y: snake[0].y + direction.y
+      };
+
+      // 撞墙判断：出界即本关失败
+      if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+        return levelFailed();
+      }
+
+      // 撞自己判断：蛇尾这一步会移走，所以排除最后一节再比较
+      const bodyToCheck = snake.slice(0, -1);
+      if (bodyToCheck.some(seg => seg.x === head.x && seg.y === head.y)) {
+        return levelFailed();
+      }
+
+      // 判断新蛇头所在的格子上有没有水果
+      const eatIndex = foods.findIndex(f => f.x === head.x && f.y === head.y);
+
+      snake.unshift(head);          // 新蛇头入队
+      if (eatIndex !== -1) {
+        const eaten = foods[eatIndex];
+        levelFruits += 1;           // 本关水果计数 +1
+        addScore(eaten.type.score); // 按水果种类加分
+        playFruitSound();           // 吃水果音效
+        foods.splice(eatIndex, 1);  // 被吃掉的水果消失
+        spawnFood();                // 在别处补刷一个
+        spawnDiamond();             // 顺带有概率刷出钻石
+
+        checkLevelGoal();           // 检查是否达成关卡目标
+      } else {
+        snake.pop();                // 没吃到：删掉蛇尾，长度不变
+      }
+
+      // 已通关则停止本步后续逻辑，交给结算界面
+      if (state !== 'playing') {
+        draw();
+        return;
+      }
+
+      // 钻石：额外加分并计入收集数（钻石消失，不额外变长）
+      if (diamond && head.x === diamond.x && head.y === diamond.y) {
+        diamond = null;
+        saveData.diamonds += 1;     // 累计钻石（跨关卡保存）
+        levelDiamonds += 1;         // 本关钻石计数
+        addScore(DIAMOND_SCORE);
+        playDiamondSound();         // 钻石音效
+        updateGoalUI();
+        persist();                  // 钻石总数立即存档
+
+        // 每集满 5 颗钻石，给一次额外提示（不打断游戏）
+        if (saveData.diamonds % DIAMOND_MILESTONE === 0) {
+          showToast('◆ 已收集 ' + saveData.diamonds + ' 颗钻石！峡谷为你闪耀！', 2200);
+        }
+
+        checkLevelGoal();           // 钻石也可能是通关条件
+      }
+
+      draw();
+    }
+
+    /* ================= 绘制画面 ================= */
+    function draw() {
+      drawSceneryBackground();
+      drawGrid();
+      drawFood();
+      drawSnake();
+    }
+
+    // 固定的星星位置（像素小方块，避免每次重绘位置跳动）
+    const STAR_LIST = [
+      [22, 26, 3, 0.95], [58, 48, 2, 0.75], [96, 22, 2, 0.85],
+      [132, 62, 3, 0.70], [168, 34, 2, 0.90], [204, 18, 2, 0.65],
+      [238, 54, 3, 0.85], [272, 28, 2, 0.75], [310, 66, 2, 0.60],
+      [342, 20, 3, 0.90], [378, 44, 2, 0.70], [414, 26, 2, 0.85],
+      [446, 58, 3, 0.75], [70, 92, 2, 0.55], [190, 104, 2, 0.50],
+      [330, 98, 2, 0.55], [430, 108, 2, 0.45], [150, 84, 2, 0.40]
+    ];
+
+    // 熠熠峡谷背景：暮色天空 + 两层像素山峦 + 星星 + 浅色覆盖
+    function drawSceneryBackground() {
+      // 1. 暮色天空：用横向色块分层，保持像素块风格（不使用渐变）
+      const SKY_BANDS = [
+        '#2B2A57', '#353066', '#413A72', '#544A82',
+        '#6C5688', '#8A6590', '#9A6E8E', '#B9828C',
+        '#D89A88', '#E8AF92', '#F2C29B'
+      ];
+      const bandH = Math.ceil(SIZE / SKY_BANDS.length);
+      SKY_BANDS.forEach((color, i) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, i * bandH, SIZE, bandH);
+      });
+
+      // 2. 天空中的小星星：只用 2×2 的像素方块（无动画）
+      STAR_LIST.forEach(([x, y, , alpha]) => {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#FFF3D0';
+        ctx.fillRect(x, y, 2, 2);
+      });
+      ctx.globalAlpha = 1;
+
+      // 3. 地平线附近的暖光：用几层色块叠出层次，不用模糊渐变
+      ctx.fillStyle = 'rgba(255, 214, 150, 0.18)';
+      ctx.fillRect(288, 276, 144, 72);
+      ctx.fillStyle = 'rgba(255, 214, 150, 0.28)';
+      ctx.fillRect(312, 288, 96, 56);
+      ctx.fillStyle = 'rgba(255, 214, 150, 0.40)';
+      ctx.fillRect(336, 300, 48, 40);
+      ctx.fillStyle = 'rgba(255, 236, 190, 0.55)';
+      ctx.fillRect(348, 312, 24, 24);
+
+      // 4. 远处山峦：用 8px 宽的像素柱拼出起伏轮廓
+      ctx.fillStyle = '#5E4F80';
+      for (let x = 0; x < SIZE; x += 8) {
+        const h = 34 + Math.sin(x / 52) * 20 + Math.sin(x / 21) * 8;
+        ctx.fillRect(x, 336 - h, 8, h + 24);
+      }
+
+      // 5. 近处峡谷：颜色更深、山势更高，形成前后层次
+      ctx.fillStyle = '#43385C';
+      for (let x = 0; x < SIZE; x += 8) {
+        const h = 42 + Math.sin(x / 74 + 1.7) * 26 + Math.sin(x / 29 + 0.5) * 10;
+        ctx.fillRect(x, 372 - h, 8, h + 30);
+      }
+
+      // 6. 峡谷地面：淡粉沙地，并用一条粉色像素线收边
+      ctx.fillStyle = '#F6D7DE';
+      ctx.fillRect(0, 372, SIZE, SIZE - 372);
+      ctx.fillStyle = 'rgba(214, 143, 176, 0.45)';
+      ctx.fillRect(0, 372, SIZE, 4);
+
+      // 7. 浅色半透明覆盖：压淡背景，保证蛇、水果、钻石清晰可读
+      ctx.fillStyle = 'rgba(255, 247, 240, 0.66)';
+      ctx.fillRect(0, 0, SIZE, SIZE);
+    }
+
+    // 画淡淡的网格线（颜色调淡，不盖住峡谷背景）
+    function drawGrid() {
+      ctx.strokeStyle = 'rgba(107, 74, 46, 0.10)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < COLS; i++) {
+        const p = i * CELL + 0.5; // +0.5 让 1px 线条对齐像素，避免发虚
+        ctx.beginPath();
+        ctx.moveTo(p, 0);
+        ctx.lineTo(p, SIZE);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, p);
+        ctx.lineTo(SIZE, p);
+        ctx.stroke();
+      }
+    }
+
+    // 画所有水果与钻石
+    function drawFood() {
+      foods.forEach(drawFruit);
+      if (diamond) drawDiamond(diamond);
+    }
+
+    // 水果全部用方块拼出像素形状
+    function drawFruit(item) {
+      const x = item.x * CELL;
+      const y = item.y * CELL;
+      const kind = item.type.kind;
+
+      if (kind === 'apple') {
+        /* 亮红苹果：主体大方块 + 底部暗红收边 + 绿色叶子 */
+        ctx.fillStyle = '#FF3B30';
+        ctx.fillRect(x + 7, y + 5, 10, 2);
+        ctx.fillRect(x + 5, y + 7, 14, 12);
+        ctx.fillStyle = '#C81E14';
+        ctx.fillRect(x + 7, y + 17, 10, 2);
+        // 深棕果柄 + 绿色叶子小方块
+        ctx.fillStyle = '#8B5A2B';
+        ctx.fillRect(x + 11, y + 2, 2, 4);
+        ctx.fillStyle = '#4CD964';
+        ctx.fillRect(x + 13, y + 3, 5, 4);
+      } else if (kind === 'banana') {
+        /* 亮黄香蕉：3 个方块拼成弯月形，两端加深 */
+        ctx.fillStyle = '#FFD60A';
+        ctx.fillRect(x + 4, y + 7, 6, 6);
+        ctx.fillRect(x + 8, y + 11, 9, 6);
+        ctx.fillRect(x + 16, y + 7, 5, 6);
+        ctx.fillStyle = '#D9A400';
+        ctx.fillRect(x + 4, y + 5, 3, 3);
+        ctx.fillRect(x + 18, y + 5, 3, 3);
+      } else {
+        /* 紫葡萄：3 个方块拼成三角形，左上加一点高光 */
+        ctx.fillStyle = '#9B59B6';
+        ctx.fillRect(x + 9, y + 5, 6, 6);
+        ctx.fillRect(x + 4, y + 12, 6, 6);
+        ctx.fillRect(x + 14, y + 12, 6, 6);
+        ctx.fillStyle = '#C39BD3';
+        ctx.fillRect(x + 10, y + 6, 2, 2);
+      }
+    }
+
+    // 亮蓝钻石：逐行方块拼菱形，边缘带白色高光
+    function drawDiamond(item) {
+      const x = item.x * CELL;
+      const y = item.y * CELL;
+      const rows = [
+        { dx: 9, w: 6,  color: '#A9D6F5' },
+        { dx: 6, w: 12, color: '#5DADE2' },
+        { dx: 3, w: 18, color: '#5DADE2' },
+        { dx: 6, w: 12, color: '#3498DB' },
+        { dx: 9, w: 6,  color: '#2E86C1' }
+      ];
+      rows.forEach((row, i) => {
+        ctx.fillStyle = row.color;
+        ctx.fillRect(x + row.dx, y + 3 + i * 4, row.w, 4);
+      });
+
+      // 白色像素高光：顶部菱形尖端 + 左上切面
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(x + 11, y + 3, 2, 2);
+      ctx.fillRect(x + 7, y + 8, 4, 3);
+    }
+
+    // 画蛇：先画身体（尾→头），最后画莉莉的蛇头
+    function drawSnake() {
+      for (let i = snake.length - 1; i >= 1; i--) {
+        const seg = snake[i];
+        const x = seg.x * CELL + 1;
+        const y = seg.y * CELL + 1;
+        const s = CELL - 2;
+
+        // 蛇身四段颜色循环渐变：浅粉 → 浅紫 → 淡蓝 → 浅绿
+        ctx.fillStyle = BODY_COLORS[(i - 1) % BODY_COLORS.length];
+        ctx.fillRect(x, y, s, s); // 硬边像素方块，不做圆角
+
+        // 方块内部深色小点缀，增加像素细节
+        ctx.fillStyle = 'rgba(74, 48, 90, 0.18)';
+        ctx.fillRect(x + 6, y + 6, 4, 4);
+      }
+
+      drawHead(snake[0]);
+    }
+
+    // 蛇公主莉莉的头：浅粉方块 + 像素小皇冠 + 深粉蝴蝶结 + 深棕眼睛
+    function drawHead(seg) {
+      const x = seg.x * CELL;
+      const y = seg.y * CELL;
+
+      // 头部：深一层的粉色描边 + 浅粉主体，边缘清晰
+      ctx.fillStyle = '#E889A3';
+      ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      ctx.fillStyle = '#FFB6C1';
+      ctx.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
+
+      // 像素小皇冠：3 个亮黄方块，中间高、两边低
+      ctx.fillStyle = '#FFE066';
+      ctx.fillRect(x + 9,  y - 3, 5, 6); // 中间（更高）
+      ctx.fillRect(x + 4,  y,     5, 5); // 左
+      ctx.fillRect(x + 14, y,     5, 5); // 右
+
+      // 左上角小蝴蝶结：2 个深粉方块
+      ctx.fillStyle = '#FF69B4';
+      ctx.fillRect(x + 2, y + 5, 5, 5);
+      ctx.fillRect(x + 7, y + 7, 5, 5);
+
+      // 眼睛：两个深棕色小像素方块，位置随前进方向偏向蛇头前端两侧
+      const cx = x + CELL / 2;
+      const cy = y + CELL / 2;
+      const dx = direction.x;
+      const dy = direction.y;
+      const px = -dy;         // 垂直于前进方向的偏移
+      const py = dx;
+      const forward = 4;      // 往前偏
+      const side = 4;         // 左右分开
+
+      ctx.fillStyle = '#5A3E2B';
+      ctx.fillRect(Math.round(cx + dx * forward + px * side) - 1,
+                   Math.round(cy + dy * forward + py * side) - 1, 3, 3);
+      ctx.fillRect(Math.round(cx + dx * forward - px * side) - 1,
+                   Math.round(cy + dy * forward - py * side) - 1, 3, 3);
+    }
+
+    /* ================= 关卡结算 ================= */
+    // 结算最高分：本关分数超过当前难度历史最高分时更新
+    function settleBest() {
+      if (score > saveData.bests[difficulty]) {
+        saveData.bests[difficulty] = score;
+        newRecord = true;
+        persist();
+      } else {
+        newRecord = false;
+      }
+    }
+
+    // 显示关卡结算浮层（通关 / 失败共用）
+    function showLevelEnd(title, message, buttonText) {
+      levelEndTitle.textContent = title;
+      levelEndText.textContent = message;
+      levelEndStats.textContent =
+        '本关得分 ' + score + ' · ★ ' + saveData.stars + ' · ◆ ' + saveData.diamonds +
+        (newRecord ? ' · 🎉 新纪录！' : '');
+      levelEndBtn.textContent = buttonText;
+      levelEndModal.classList.remove('hidden');
+    }
+
+    // 通关：记录进度与星星，弹出通关画面
+    function levelClear() {
+      state = 'levelClear';
+      stopTimer();
+      settleBest();
+
+      // 星星 = 已通关关卡数；进度取历史最大值，重玩不会倒退
+      saveData.level = Math.max(saveData.level, currentLevel);
+      saveData.stars = Math.max(saveData.stars, currentLevel);
+      persist();
+      updateUI();
+
+      playDiamondSound(); // 通关清脆提示音
+      const conf = LEVELS[currentLevel - 1];
+      const isLast = currentLevel >= LEVELS.length;
+      showLevelEnd(
+        isLast ? '熠熠峡谷全部点亮！' : '第 ' + currentLevel + ' 关完成！',
+        conf.completeText,
+        isLast ? '再玩一次' : '下一关'
+      );
+    }
+
+    // 失败：保留随机告别文案，可重试当前关
+    function levelFailed() {
+      state = 'failed';
+      stopTimer();
+      settleBest();
+
+      gameOverMessage = GAME_OVER_LINES[Math.floor(Math.random() * GAME_OVER_LINES.length)];
+      playGameOverSound();
+      updateUI();
+      showLevelEnd('第 ' + currentLevel + ' 关失败', gameOverMessage, '再试一次');
+    }
+
+    /* ================= 开始关卡 / 暂停 / 继续 ================= */
+    // 开始指定关卡：重置棋盘与本关计数，按当前难度启动循环
+    function startLevel(levelNo) {
+      stopTimer();
+      currentLevel = Math.max(1, Math.min(LEVELS.length, levelNo));
+      initBoard();
+      state = 'playing';
+      rulesReturnState = null;
+      menu.classList.add('hidden');        // 收起菜单
+      rulesModal.classList.add('hidden');  // 收起规则弹窗
+      pauseModal.classList.add('hidden');  // 收起暂停弹窗
+      levelEndModal.classList.add('hidden');
+      volumePop.classList.add('hidden');
+      scheduleNext();
+    }
+
+    // 开始冒险：优先从存档进度的下一关开始；全部通关后从第 1 关重玩
+    function startGame() {
+      const nextLevel = saveData.level >= LEVELS.length ? 1 : saveData.level + 1;
+      startLevel(nextLevel);
+    }
+
+    // 打开规则弹窗：从菜单或暂停界面进入，不改变游戏进度
+    function openRules() {
+      if (state === 'levelClear' || state === 'failed') return; // 结算时不叠层
+      if (!rulesModal.classList.contains('hidden')) return;     // 已经打开
+      rulesReturnState = state;            // 记录打开前的状态
+      if (state === 'playing') {
+        state = 'paused';
+        stopTimer();
+      }
+      // 游戏中被暂停时按钮显示「继续游戏」，其他情况显示「知道了」
+      rulesCloseBtn.textContent = rulesReturnState === 'playing' ? '继续游戏' : '知道了';
+      rulesModal.classList.remove('hidden');
+    }
+
+    // 关闭规则弹窗：回到游戏 / 暂停面板 / 菜单
+    function closeRules() {
+      rulesModal.classList.add('hidden');
+      if (rulesReturnState === 'playing') {
+        state = 'playing';
+        scheduleNext();
+      } else if (rulesReturnState === 'paused') {
+        pauseModal.classList.remove('hidden'); // 从暂停进入规则，关闭后回到暂停面板
+      }
+      rulesReturnState = null;
+    }
+
+    // 暂停：停住游戏循环并显示暂停面板
+    function pauseGame() {
+      if (state !== 'playing') return;
+      state = 'paused';
+      stopTimer();
+      pauseModal.classList.remove('hidden');
+    }
+
+    // 继续：关闭暂停面板并恢复循环（分数与方向都保留）
+    function resumeGame() {
+      if (state !== 'paused') return;
+      pauseModal.classList.add('hidden');
+      rulesModal.classList.add('hidden');
+      state = 'playing';
+      scheduleNext();
+    }
+
+    // 暂停键 / Space / Esc 共用
+    function togglePause() {
+      if (state === 'playing') pauseGame();
+      else if (state === 'paused') resumeGame();
+    }
+
+    /* ================= 更新界面数据 ================= */
+    function updateUI() {
+      scoreEl.textContent = score;
+      // 最高分展示当前难度对应的历史最高分
+      bestEl.textContent = saveData.bests[difficulty];
+      starsEl.textContent = saveData.stars;
+      diamondsEl.textContent = saveData.diamonds;
+
+      menuProgressEl.textContent = saveData.level >= LEVELS.length
+        ? '已通关'
+        : '第 ' + (saveData.level + 1) + ' 关';
+      menuBestEl.textContent = saveData.bests[difficulty];
+      menuStarsEl.textContent = saveData.stars;
+      menuDiamondsEl.textContent = saveData.diamonds;
+    }
+
+    /* ================= 键盘控制 ================= */
+    const KEY_MAP = {
+      ArrowUp:    { x: 0,  y: -1 },
+      ArrowDown:  { x: 0,  y: 1  },
+      ArrowLeft:  { x: -1, y: 0  },
+      ArrowRight: { x: 1,  y: 0  }
+    };
+
+    // 快捷键：Enter 从菜单开始；Space / Esc 暂停与继续
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && state === 'menu') {
+        e.preventDefault();
+        startGame();
+        return;
+      }
+      if ((e.key === ' ' || e.key === 'Escape') && (state === 'playing' || state === 'paused')) {
+        e.preventDefault();
+        togglePause();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const dir = KEY_MAP[e.key];
+      if (!dir) return;
+
+      e.preventDefault();              // 阻止方向键滚动页面
+      if (state !== 'playing') return; // 菜单、暂停、结束时忽略方向输入
+
+      // 不能直接掉头：新方向与当前方向相反时忽略
+      if (dir.x === -direction.x && dir.y === -direction.y) return;
+
+      // 方向确实变化时才播放轻响，避免长按方向键连续触发
+      if (dir.x === nextDirection.x && dir.y === nextDirection.y) return;
+      nextDirection = dir;
+      playMoveSound();
+    });
+
+    /* ================= 难度选择 ================= */
+    diffButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        difficulty = btn.dataset.level; // 记录选择的难度
+        diffButtons.forEach((b) => {
+          b.classList.toggle('selected', b === btn); // 高亮当前选中项
+        });
+        updateUI(); // 切换难度后，最高分显示跟着切换
+      });
+    });
+
+    /* ================= 按钮事件 ================= */
+    // 开始冒险：收起菜单，用当前难度开始游戏
+    startBtn.addEventListener('click', () => {
+      startGame();
+      startBtn.blur();
+    });
+
+    // 菜单里的「游戏规则」
+    menuRulesBtn.addEventListener('click', () => {
+      openRules();
+      menuRulesBtn.blur();
+    });
+
+    // 暂停面板里的「查看规则」：先收起暂停面板，再打开规则
+    pauseRulesBtn.addEventListener('click', () => {
+      pauseModal.classList.add('hidden');
+      openRules();
+      pauseRulesBtn.blur();
+    });
+
+    // 规则弹窗里的按钮：继续游戏 / 知道了
+    rulesCloseBtn.addEventListener('click', () => {
+      closeRules();
+      rulesCloseBtn.blur();
+    });
+
+    // 暂停面板：继续游戏
+    resumeBtn.addEventListener('click', () => {
+      resumeGame();
+      resumeBtn.blur();
+    });
+
+    // 底部：暂停按钮
+    pauseBtn.addEventListener('click', () => {
+      togglePause();
+      pauseBtn.blur();
+    });
+
+    // 重新开始：重玩当前关卡
+    restartBtn.addEventListener('click', () => {
+      startLevel(currentLevel);
+      restartBtn.blur(); // 让按钮失焦，避免之后按空格误触
+    });
+
+    // 关卡结算按钮：下一关 / 再玩一次 / 再试一次
+    levelEndBtn.addEventListener('click', () => {
+      if (state === 'levelClear') {
+        if (currentLevel >= LEVELS.length) {
+          startLevel(1);                    // 最后一关通关后回到第 1 关
+        } else {
+          startLevel(currentLevel + 1);     // 进入下一关
+        }
+      } else if (state === 'failed') {
+        startLevel(currentLevel);           // 失败后重试当前关
+      }
+      levelEndBtn.blur();
+    });
+
+    /* ================= 背景音乐控件 ================= */
+    // 静音 / 恢复按钮
+    muteBtn.addEventListener('click', () => {
+      toggleMute();
+      muteBtn.blur();
+    });
+
+    // 音量滑块
+    volumeSlider.addEventListener('input', onVolumeChange);
+
+    // 音乐开关按钮
+    musicBtn.addEventListener('click', () => {
+      toggleMusic();
+      musicBtn.blur();
+    });
+
+    // 音量按钮：点击弹出 / 收起像素小面板
+    volumeBtn.addEventListener('click', () => {
+      volumePop.classList.toggle('hidden');
+      volumeBtn.blur();
+    });
+
+    // 浏览器要求用户交互后才能播放声音：首次点击页面时开始播放
+    document.addEventListener('pointerdown', (e) => {
+      ensureAudio();
+      if (musicOn) startMusic();
+      // 点击音量面板外部时自动收起
+      if (!volumePop.classList.contains('hidden') &&
+          !volumePop.contains(e.target) && e.target !== volumeBtn) {
+        volumePop.classList.add('hidden');
+      }
+    });
+
+    /* ================= 启动页面：先读存档，再显示菜单 ================= */
+    loadSave();           // 恢复关卡进度、星星、钻石、三档最高分
+    // 从存档进度决定本次冒险从第几关开始（全部通关则从第 1 关重玩）
+    currentLevel = saveData.level >= LEVELS.length ? 1 : saveData.level + 1;
+    loadAudioSettings();  // 恢复音量设置
+    updateAudioUI();      // 同步音量滑块和静音按钮
+    initBoard();          // 先把棋盘和蛇摆好作为菜单背景
+  </script>
+</body>
+</html>
